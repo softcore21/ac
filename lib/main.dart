@@ -1,0 +1,39 @@
+import 'package:ac/core/utils/app_export.dart';
+import 'package:ac/source/view_models/quantity_view_model.dart';
+import 'package:get/get.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppPreferences.instance.init();
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (BuildContext context) {
+        return OrderQtyViewModel();
+      },
+      child: ChangeNotifierProvider(
+        create: (BuildContext context) {
+          return BarcodeViewModel();
+        },
+        child: ChangeNotifierProvider(
+          create: (BuildContext context) {
+            return LoginViewModel();
+          },
+          child: GetMaterialApp(
+            title: 'Flutter Demo',
+            theme: AppTheme.lightTheme,
+            navigatorKey: AppNavigator.navigatorKey,
+            initialRoute: AppRoutes.splash,
+            routes: AppRoutes.routes,
+          ),
+        ),
+      ),
+    );
+  }
+}
