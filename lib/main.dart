@@ -26,7 +26,7 @@ class MyApp extends StatelessWidget {
             return LoginViewModel();
           },
           child: GetMaterialApp(
-            title: 'Flutter Demo',
+            title: 'Aashi Collection',
             theme: AppTheme.lightTheme,
             navigatorKey: AppNavigator.navigatorKey,
             initialRoute: AppRoutes.splash,
