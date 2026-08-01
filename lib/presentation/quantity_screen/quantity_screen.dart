@@ -70,12 +70,14 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
 
   /// 🔥 Generates API JSON
   Map<String, dynamic> generateFullOrderJson() {
-    final _designs = widget.designs.map((d) {
+    final _designs = widget.designs
+        .where((d) => (orderQty[d.clothCode] ?? 0) > 0)
+        .map((d) {
       final qty = orderQty[d.clothCode] ?? 0;
 
       return {
         "Barcode": d.barcode,
-        "SupplierCode": d.supplierCode,
+        "SupplierCode": customer?.customerCode,
         "ContractorCode": d.contractorCode,
         "ContractorName": d.contractorName,
         "ClothCode": d.clothCode,
@@ -218,7 +220,6 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-
                 Text(
                   design.contractorName,
                   style: const TextStyle(fontWeight: FontWeight.bold),
