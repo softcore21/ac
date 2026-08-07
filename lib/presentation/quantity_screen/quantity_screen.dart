@@ -13,30 +13,19 @@ class OrderQtyScreen extends StatefulWidget {
 }
 
 class _OrderQtyScreenState extends State<OrderQtyScreen> {
-  /// order quantities
-  late Map<String, int> originalQty;
-  late Map<String, int> orderQty;
+  late Map<int, double> originalQty;
+  late Map<int, double> orderQty;
 
-  bool get hasChanges {
-    for (final design in widget.designs) {
-      final stock = int.tryParse(design.qty) ?? 0;
-      final qty = orderQty[design.clothCode] ?? 0;
-
-      /// 🚨 Block if invalid
-      if (qty > stock) {
-        return false;
-      }
-
-      /// Detect change
-      if (qty != (originalQty[design.clothCode] ?? 0)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
+  final Map<int, TextEditingController> _controllers = {};
 
   Customer? customer;
+
+  bool get hasChanges {
+
+    return orderQty.entries.any(
+          (e) => e.value != (originalQty[e.key] ?? 0),
+    );
+  }
 
   void _loadCustomer() {
     final data = Customer.fromJson(AppPreferences.instance.loginData);
@@ -50,32 +39,43 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
     super.initState();
 
     originalQty = {
-      for (var d in widget.designs)
-        d.clothCode: 0, // assuming default order is 0
+      for (int i = 0; i < widget.designs.length; i++) int.parse(widget.designs[i].clothCode??'0'): double.tryParse(widget.designs[i].qty) ?? 0.0,
     };
 
-    orderQty = Map.from(originalQty);
+    orderQty = Map<int, double>.from(originalQty);
+
     _loadCustomer();
   }
 
-  void updateQty(Design design, int newQty) {
-    final stock = int.tryParse(design.qty) ?? 0;
-
-    if (newQty < 0 || newQty > stock) return;
-
-    setState(() {
-      orderQty[design.clothCode] = newQty;
-    });
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
   }
 
-  /// 🔥 Generates API JSON
-  Map<String, dynamic> generateFullOrderJson() {
-    final _designs = widget.designs.map((d) {
-      final qty = orderQty[d.clothCode] ?? 0;
+  void updateQty(Design design, double newQty) {
+    final stock = double.tryParse(design.qty) ?? 0;
 
+    if (newQty <= 0 || newQty > stock) return;
+
+    setState(() {
+      orderQty[int.parse(design.clothCode)] = newQty;
+    });
+  }
+  Map<String, dynamic> generateFullOrderJson() {
+    print(orderQty);
+
+    final _designs = widget.designs
+        .where((d) =>
+    (orderQty[int.parse(d.clothCode)] ?? 0) > 0)
+        .map((d) {
+      final qty = (orderQty[int.parse(d.clothCode)] ?? 0);
+print(d.clothCode);
       return {
         "Barcode": d.barcode,
-        "SupplierCode": d.supplierCode,
+        "SupplierCode": customer?.customerCode,
         "ContractorCode": d.contractorCode,
         "ContractorName": d.contractorName,
         "ClothCode": d.clothCode,
@@ -90,7 +90,7 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
         "SupplyID": d.supplyId,
       };
     }).toList();
-
+    print(orderQty);
     return {
       "SupplierCode": customer?.customerCode,
       "SupplierName": customer?.customerName,
@@ -98,27 +98,40 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
     };
   }
 
+
   @override
   Widget build(BuildContext context) {
+    final isEnabled = hasChanges;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Order Quantity')),
+      appBar: AppBar(
+        title: const Text('Order Quantity'),
+        actions: [    IconButton(
+          icon: const Icon(Icons.shopping_cart),
+          onPressed: () => AppNavigator.push(AppRoutes.cartScreen),
+        ),],
+      ),
       body: Column(
         children: [
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: widget.designs.length,
-              itemBuilder: (_, i) {
-                final design = widget.designs[i];
-                final stock = int.tryParse(design.qty) ?? 0;
-                final qty = orderQty[design.clothCode] ?? 0;
+              itemBuilder: (_, index) {
+                final design = widget.designs[index];
+                final stock = double.tryParse(design.qty) ?? 0.0;
+                final qty = orderQty[index] ?? 0;
 
-                return _designCard(design, stock, qty);
+                return _designCard(
+                  index,
+                  design,
+                  stock,
+                  qty,
+                );
               },
             ),
           ),
 
-          /// SUBMIT
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -126,50 +139,42 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
                 height: 52,
                 width: double.infinity,
                 child: Consumer<OrderQtyViewModel>(
-                  builder:
-                      (
-                        BuildContext context,
-                        OrderQtyViewModel value,
-                        Widget? child,
-                      ) {
-                        return ElevatedButton(
-                          onPressed: hasChanges
-                              ? value.loading
-                                    ? null
-                                    : () async {
-                                        final json = generateFullOrderJson();
+                  builder: (_, value, __) {
+                    return ElevatedButton(
+                      onPressed: isEnabled && !value.loading
+                          ? () async {
+                        final json
+                        = generateFullOrderJson();
 
-                                        debugPrint("ORDER JSON:");
-                                        debugPrint(json.toString());
+                        debugPrint(json.toString());
 
-                                        /// CALL API HERE
-                                        await value.submitOrder(payload: json);
-                                        if (value.success) {
-                                          Get.snackbar(
-                                            "Success",
-                                            value.message!,
-                                          );
-                                          AppNavigator.pop();
-                                          AppNavigator.pop();
-
-                                          return;
-                                        } else {
-                                          Get.snackbar(
-                                            "Failed",
-                                            value.message!,
-                                          );
-                                        }
-                                      }
-                              : null,
-                          child: value.loading
-                              ? const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text("Submit"),
+                        await value.submitOrder(
+                          payload: json,
                         );
-                      },
+
+                        if (value.success) {
+                          Get.snackbar(
+                            "Success",
+                            value.message ?? "",
+                          );
+
+                          AppNavigator.pop();
+                          AppNavigator.pop();
+                        } else {
+                          Get.snackbar(
+                            "Failed",
+                            value.message ?? "",
+                          );
+                        }
+                      }
+                          : null,
+                      child: value.loading
+                          ? const CircularProgressIndicator(
+                        color: Colors.white,
+                      )
+                          : const Text("Submit"),
+                    );
+                  },
                 ),
               ),
             ),
@@ -179,24 +184,21 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
     );
   }
 
-  final Map<String, TextEditingController> _controllers = {};
-  @override
-  void dispose() {
-    for (final c in _controllers.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Widget _designCard(Design design, int stock, int qty) {
-    /// create controller once
+  Widget _designCard(
+      int index,
+      Design design,
+      double stock,
+      double qty,
+      ) {
     _controllers.putIfAbsent(
-      design.clothCode,
-      () => TextEditingController(text: qty.toString()),
+      index,
+          () => TextEditingController(
+        text: qty.toStringAsFixed(0),
+      ),
     );
 
     return Container(
-      key: ValueKey(design.clothCode), // VERY IMPORTANT
+      key: ValueKey(index),
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -205,7 +207,6 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
       ),
       child: Row(
         children: [
-          /// INFO
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,51 +219,77 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-
                 Text(
                   design.contractorName,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-
                 const SizedBox(height: 6),
-
-                Text(
-                  "Req. Qty : $stock",
-                  style: const TextStyle(fontWeight: FontWeight.w500),
+                Row(
+                  spacing: 10,
+                  children: [
+                    Text(
+                      "Req. Qty : $stock",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      "Barcode : ${design.barcode}",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
-          /// TEXT FIELD
           Container(
             width: 125,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey),
+              border: Border.all(
+                color: Colors.grey,
+              ),
             ),
             child: TextFormField(
-              controller: _controllers[design.clothCode],
+              controller: _controllers[index],
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(border: InputBorder.none),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+              ),
+              onChanged: (value) {
+                double newQty =
+                    double.tryParse(value.trim()) ?? 0;
 
-              onChanged: (val) {
-                int newQty = int.tryParse(val) ?? 0;
+                if (newQty < 0) {
+                  newQty = 0;
+                }
 
-                /// clamp
-                if (newQty < 0) newQty = 0;
                 if (newQty > stock) {
                   newQty = stock;
 
-                  /// update UI immediately
-                  _controllers[design.clothCode]!.text = stock.toString();
-                  _controllers[design.clothCode]!.selection =
-                      TextSelection.collapsed(offset: stock.toString().length);
+                  _controllers[index]!.text =
+                      stock.toStringAsFixed(0);
+
+                  _controllers[index]!.selection =
+                      TextSelection.collapsed(
+                        offset:
+                        _controllers[index]!.text.length,
+                      );
                 }
 
-                /// update SOURCE
-                updateQty(design, newQty);
+                updateQty(
+
+                  design,
+                  newQty,
+                );
               },
             ),
           ),

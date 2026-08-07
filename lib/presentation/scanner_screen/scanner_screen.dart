@@ -114,6 +114,13 @@ class _ScanScreenState extends State<QRScanPage>
     final value = capture.barcodes.first.rawValue;
     if (value == null) return;
 
+    int length = value.length;
+
+    if(!value.startsWith('-',length-4)) {
+      print('invalid barcode');
+      return;
+    }
+
     _isProcessing = true;
 
     final vm = context.read<BarcodeViewModel>();
@@ -146,7 +153,7 @@ class _ScanScreenState extends State<QRScanPage>
   Widget _overlay(double scanSize) {
     return Stack(
       children: [
-        Container(color: Colors.black.withOpacity(0.6)),
+
         Center(
           child: Container(
             width: scanSize,

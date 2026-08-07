@@ -85,6 +85,11 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         actions: [
           IconButton(
+            icon: const Icon(Icons.shopping_cart),
+            onPressed: () => AppNavigator.push(AppRoutes.cartScreen),
+          ),
+          SizedBox(width: 5,),
+          IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () => showLogoutDialog(context),
           ),
