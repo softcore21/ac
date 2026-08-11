@@ -20,11 +20,34 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
 
   Customer? customer;
 
-  bool get hasChanges {
+  // bool get hasChanges {
+  //
+  //   return orderQty.entries.any(
+  //         (e) => e.value != (originalQty[e.key] ?? 0),
+  //   );
+  // }
 
-    return orderQty.entries.any(
-          (e) => e.value != (originalQty[e.key] ?? 0),
-    );
+  bool get hasChanges {
+    if (orderQty.isEmpty) {
+      return false;
+    }
+
+    // At least one quantity must be greater than 0
+    if (!orderQty.values.any((qty) => qty > 0)) {
+      return false;
+    }
+
+    return orderQty.entries.every((entry) {
+      final newQty = entry.value;
+
+      final design = widget.designs.firstWhere(
+            (d) => int.tryParse(d.clothCode ?? '') == entry.key,
+      );
+
+      final stock = double.tryParse(design.qty ?? '0') ?? 0;
+
+      return newQty > 0 && newQty <= stock;
+    });
   }
 
   void _loadCustomer() {
@@ -37,12 +60,27 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
   @override
   void initState() {
     super.initState();
+    //
+    // originalQty = {
+    //   for (int i = 0; i < widget.designs.length; i++) int.parse(widget.designs[i].clothCode??'0'): double.tryParse(widget.designs[i].qty) ?? 0.0,
+    // };
+    //
+    // orderQty = Map<int, double>.from(originalQty);
+    //
+    // _loadCustomer();
 
     originalQty = {
-      for (int i = 0; i < widget.designs.length; i++) int.parse(widget.designs[i].clothCode??'0'): double.tryParse(widget.designs[i].qty) ?? 0.0,
+      for (final design in widget.designs)
+        if (int.tryParse(design.clothCode ?? '') != null)
+          int.parse(design.clothCode):
+          double.tryParse(design.qty) ?? 0.0,
     };
 
-    orderQty = Map<int, double>.from(originalQty);
+    // Initially all order quantities are 0
+    orderQty = {
+      for (final key in originalQty.keys)
+        key: 0.0,
+    };
 
     _loadCustomer();
   }
@@ -55,15 +93,26 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
     super.dispose();
   }
 
+  // void updateQty(Design design, double newQty) {
+  //   final stock = double.tryParse(design.qty) ?? 0;
+  //
+  //   if (newQty <= 0 || stock > newQty) return;
+  //
+  //   setState(() {
+  //     orderQty[int.parse(design.clothCode)] = newQty;
+  //   });
+  // }
   void updateQty(Design design, double newQty) {
-    final stock = double.tryParse(design.qty) ?? 0;
+    final clothCode = int.tryParse(design.clothCode ?? '');
 
-    if (newQty <= 0 || newQty > stock) return;
+    if (clothCode == null) return;
 
     setState(() {
-      orderQty[int.parse(design.clothCode)] = newQty;
+      orderQty[clothCode] = newQty;
     });
   }
+
+
   Map<String, dynamic> generateFullOrderJson() {
     print(orderQty);
 
@@ -132,7 +181,7 @@ print(d.clothCode);
             ),
           ),
 
-          SafeArea(
+          if (hasChanges) SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: SizedBox(
@@ -203,9 +252,12 @@ print(d.clothCode);
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(
+          color: Colors.grey.shade300,
+        ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -213,86 +265,102 @@ print(d.clothCode);
               children: [
                 Text(
                   design.clothName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
                 ),
+
                 const SizedBox(height: 4),
+
                 Text(
                   design.contractorName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+
                 const SizedBox(height: 6),
-                Row(
-                  spacing: 10,
-                  children: [
-                    Text(
-                      "Req. Qty : $stock",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    Text(
-                      "Barcode : ${design.barcode}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+
+                // Don't put Req Qty + Barcode in a Row
+                // because they can become wider than the screen.
+                Text(
+                  "Req. Qty : $stock",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w300,
+                  ),
+                ),
+
+                const SizedBox(height: 3),
+
+                Text(
+                  "Barcode : ${design.barcode}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w300,
+                  ),
                 ),
               ],
             ),
           ),
 
-          Container(
-            width: 125,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: Colors.grey,
+          const SizedBox(width: 10),
+
+          SizedBox(
+            width: 100,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.grey,
+                ),
+              ),
+              child: TextFormField(
+                controller: _controllers[index],
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: 10,
+                  ),
+                ),
+                onChanged: (value) {
+                  double newQty =
+                      double.tryParse(value.trim()) ?? 0;
+                  if (newQty < 0) {
+                    newQty = 0;
+                  }
+
+                  if (newQty > stock) {
+                    newQty = stock;
+
+                    _controllers[index]!.text =
+                        stock.toStringAsFixed(0);
+
+                    _controllers[index]!.selection =
+                        TextSelection.collapsed(
+                          offset: _controllers[index]!.text.length,
+                        );
+                  }
+
+                  updateQty(
+                    design,
+                    newQty,
+                  );
+                },
               ),
             ),
-            child: TextFormField(
-              controller: _controllers[index],
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-              ),
-              onChanged: (value) {
-                double newQty =
-                    double.tryParse(value.trim()) ?? 0;
-
-                if (newQty < 0) {
-                  newQty = 0;
-                }
-
-                if (newQty > stock) {
-                  newQty = stock;
-
-                  _controllers[index]!.text =
-                      stock.toStringAsFixed(0);
-
-                  _controllers[index]!.selection =
-                      TextSelection.collapsed(
-                        offset:
-                        _controllers[index]!.text.length,
-                      );
-                }
-
-                updateQty(
-
-                  design,
-                  newQty,
-                );
-              },
-            ),
-          ),
+          )
         ],
       ),
     );
