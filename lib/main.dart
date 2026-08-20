@@ -1,5 +1,5 @@
 import 'package:ac/core/utils/app_export.dart';
-import 'package:ac/source/view_models/quantity_view_model.dart';
+
 import 'package:get/get.dart';
 
 Future<void> main() async {
@@ -10,27 +10,32 @@ Future<void> main() async {
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
+/*
+    ChangeNotifierProvider(create: (_) => LoadCartViewModel()),
+* */
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (BuildContext context) {
-        return OrderQtyViewModel();
-      },
+      create: (_) => LoadCartViewModel(),
       child: ChangeNotifierProvider(
         create: (BuildContext context) {
-          return BarcodeViewModel();
+          return OrderQtyViewModel();
         },
         child: ChangeNotifierProvider(
           create: (BuildContext context) {
-            return LoginViewModel();
+            return BarcodeViewModel();
           },
-          child: GetMaterialApp(
-            title: 'Aashi Collection',
-            theme: AppTheme.lightTheme,
-            navigatorKey: AppNavigator.navigatorKey,
-            initialRoute: AppRoutes.splash,
-            routes: AppRoutes.routes,
+          child: ChangeNotifierProvider(
+            create: (BuildContext context) {
+              return LoginViewModel();
+            },
+            child: GetMaterialApp(
+              title: 'Aashi Collection',
+              theme: AppTheme.lightTheme,
+              navigatorKey: AppNavigator.navigatorKey,
+              initialRoute: AppRoutes.splash,
+              routes: AppRoutes.routes,
+            ),
           ),
         ),
       ),

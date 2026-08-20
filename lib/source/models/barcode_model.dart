@@ -69,8 +69,11 @@ class Design {
   final String colourCode;
   final String colourName;
   final String qty;
+  final String lotNo;
+  final String rate;
   final String slNo;
   final String appSeq;
+  final String createdOn;
   final String? supplyId;
 
   Design({
@@ -85,8 +88,11 @@ class Design {
     required this.colourCode,
     required this.colourName,
     required this.qty,
+    required this.lotNo,
+    required this.rate,
     required this.slNo,
     required this.appSeq,
+    required this.createdOn,
     this.supplyId,
   });
 
@@ -103,8 +109,11 @@ class Design {
       colourCode: json["ColourCode"] ?? '',
       colourName: json["ColourName"] ?? '',
       qty: json["Qty"] ?? '',
+      lotNo: json["LotNo"] ?? '',
+      rate: json["Rate"] ?? '',
       slNo: json["SlNo"] ?? '',
       appSeq: json["AppSeq"] ?? '',
+      createdOn: json["createdon"] ?? '',
       supplyId: json["SupplyID"],
     );
   }
@@ -121,8 +130,11 @@ class Design {
     "ColourCode": colourCode,
     "ColourName": colourName,
     "Qty": qty,
+    "LotNo": lotNo,
+    "Rate": rate,
     "SlNo": slNo,
     "AppSeq": appSeq,
+    "createdon": createdOn,
     "SupplyID": supplyId,
   };
 
@@ -138,8 +150,11 @@ class Design {
     String? colourCode,
     String? colourName,
     String? qty,
+    String? lotNo,
+    String? rate,
     String? slNo,
     String? appSeq,
+    String? createdOn,
     String? supplyId,
   }) {
     return Design(
@@ -154,8 +169,11 @@ class Design {
       colourCode: colourCode ?? this.colourCode,
       colourName: colourName ?? this.colourName,
       qty: qty ?? this.qty,
+      lotNo: lotNo ?? this.lotNo,
+      rate: rate ?? this.rate,
       slNo: slNo ?? this.slNo,
       appSeq: appSeq ?? this.appSeq,
+      createdOn: createdOn ?? this.createdOn,
       supplyId: supplyId ?? this.supplyId,
     );
   }

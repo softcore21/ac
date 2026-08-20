@@ -12,4 +12,5 @@ abstract class ApiAbstract {
   });
 
   Future<SupplyResponse> addSupplyToIssue({required Map<String, dynamic> body});
+  Future<BarcodeResponse> loadCart({required String toDate, required String fromDate, required String partyCode});
 }
