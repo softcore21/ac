@@ -14,25 +14,13 @@ class OrderQtyScreen extends StatefulWidget {
 
 class _OrderQtyScreenState extends State<OrderQtyScreen> {
   /// order quantities
-  late Map<String, int> originalQty;
   late Map<String, int> orderQty;
-
   bool get hasChanges {
-    for (final design in widget.designs) {
-      final stock = int.tryParse(design.qty) ?? 0;
-      final qty = orderQty[design.clothCode] ?? 0;
-
-      /// 🚨 Block if invalid
-      if (qty > stock) {
-        return false;
-      }
-
-      /// Detect change
-      if (qty != (originalQty[design.clothCode] ?? 0)) {
+    for (final qty in orderQty.values) {
+      if (qty > 0) {
         return true;
       }
     }
-
     return false;
   }
 
@@ -49,12 +37,9 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
   void initState() {
     super.initState();
 
-    originalQty = {
-      for (var d in widget.designs)
-        d.clothCode: 0, // assuming default order is 0
+    orderQty = {
+      for (var d in widget.designs) d.clothCode: 0,
     };
-
-    orderQty = Map.from(originalQty);
     _loadCustomer();
   }
 
