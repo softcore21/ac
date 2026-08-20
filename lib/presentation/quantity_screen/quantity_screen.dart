@@ -26,8 +26,15 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
   //         (e) => e.value != (originalQty[e.key] ?? 0),
   //   );
   // }
-
   bool get hasChanges {
+    for (final qty in orderQty.values) {
+      if (qty > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+ /* bool get hasChanges {
     if (orderQty.isEmpty) {
       return false;
     }
@@ -48,7 +55,7 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
 
       return newQty > 0 && newQty <= stock;
     });
-  }
+  }*/
 
   void _loadCustomer() {
     final data = Customer.fromJson(AppPreferences.instance.loginData);
@@ -133,13 +140,13 @@ print(d.clothCode);
         "CatName": d.catName,
         "ColourName": d.colourName,
         "ColourCode": d.colourCode,
-        "Qty": qty,
+        "Qty": (qty.toInt()).toString(),
         "SlNo": d.slNo,
         "AppSeq": d.appSeq,
         "SupplyID": d.supplyId,
       };
     }).toList();
-    print(orderQty);
+
     return {
       "SupplierCode": customer?.customerCode,
       "SupplierName": customer?.customerName,
@@ -155,10 +162,10 @@ print(d.clothCode);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Order Quantity'),
-        actions: [    IconButton(
-          icon: const Icon(Icons.shopping_cart),
-          onPressed: () => AppNavigator.push(AppRoutes.cartScreen),
-        ),],
+        // actions: [    IconButton(
+        //   icon: const Icon(Icons.shopping_cart),
+        //   onPressed: () => AppNavigator.push(AppRoutes.cartScreen),
+        // ),],
       ),
       body: Column(
         children: [
