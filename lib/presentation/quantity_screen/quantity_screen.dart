@@ -13,18 +13,20 @@ class OrderQtyScreen extends StatefulWidget {
 }
 
 class _OrderQtyScreenState extends State<OrderQtyScreen> {
-  /// order quantities
-  late Map<String, int> orderQty;
   bool get hasChanges {
-    for (final qty in orderQty.values) {
-      if (qty > 0) {
-        return true;
-      }
-    }
-    return false;
+    // Check if any controller has a value > 0
+    return _controllers.values.any((controller) {
+      final qty = double.tryParse(controller.text) ?? 0.0;
+      return qty > 0;
+    });
   }
 
   Customer? customer;
+
+  /// Helper to get unique key for each item row
+  String _getItemKey(Design design) {
+    return "${design.barcode}_${design.slNo}_${design.appSeq}";
+  }
 
   void _loadCustomer() {
     final data = Customer.fromJson(AppPreferences.instance.loginData);
@@ -36,52 +38,51 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
   @override
   void initState() {
     super.initState();
-
-    orderQty = {
-      for (var d in widget.designs) d.clothCode: 0,
-    };
     _loadCustomer();
+
+    // 🔥 Initialize all controllers immediately so we can track all items
+    for (var d in widget.designs) {
+      final key = _getItemKey(d);
+      _controllers[key] = TextEditingController(text: "0");
+    }
   }
 
-  void updateQty(Design design, int newQty) {
-    final stock = int.tryParse(design.qty) ?? 0;
-
-    if (newQty < 0 || newQty > stock) return;
-
-    setState(() {
-      orderQty[design.clothCode] = newQty;
-    });
-  }
-
-  /// 🔥 Generates API JSON
+  /// 🔥 Generates API JSON using controller values
   Map<String, dynamic> generateFullOrderJson() {
-    final _designs = widget.designs
-        .where((d) => (orderQty[d.clothCode] ?? 0) > 0)
-        .map((d) {
-      final qty = orderQty[d.clothCode] ?? 0;
+    final List<Map<String, dynamic>> designsToSubmit = [];
 
-      return {
-        "Barcode": d.barcode,
-        "SupplierCode": customer?.customerCode,
-        "ContractorCode": d.contractorCode,
-        "ContractorName": d.contractorName,
-        "ClothCode": d.clothCode,
-        "ClothName": d.clothName,
-        "CatCode": d.catCode,
-        "CatName": d.catName,
-        "ColourName": d.colourName,
-        "ColourCode": d.colourCode,
-        "Qty": qty,
-        "SlNo": d.slNo,
-        "AppSeq": d.appSeq,
-        "SupplyID": d.supplyId,
-      };
-    }).toList();
+    for (var d in widget.designs) {
+      final key = _getItemKey(d);
+      final controller = _controllers[key];
+      if (controller == null) continue;
+
+      final qty = double.tryParse(controller.text) ?? 0.0;
+      final stock = double.tryParse(d.qty) ?? 0.0;
+
+      if (qty > 0 && qty <= stock) {
+        designsToSubmit.add({
+          "Barcode": d.barcode,
+          "SupplierCode": customer?.customerCode,
+          "ContractorCode": d.contractorCode,
+          "ContractorName": d.contractorName,
+          "ClothCode": d.clothCode,
+          "ClothName": d.clothName,
+          "CatCode": d.catCode,
+          "CatName": d.catName,
+          "ColourName": d.colourName,
+          "ColourCode": d.colourCode,
+          "Qty": qty,
+          "SlNo": d.slNo,
+          "AppSeq": d.appSeq,
+          "SupplyID": d.supplyId,
+        });
+      }
+    }
 
     return {
       "SupplierCode": customer?.customerCode,
       "SupplierName": customer?.customerName,
-      "Designs": _designs,
+      "Designs": designsToSubmit,
     };
   }
 
@@ -97,10 +98,9 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
               itemCount: widget.designs.length,
               itemBuilder: (_, i) {
                 final design = widget.designs[i];
-                final stock = int.tryParse(design.qty) ?? 0;
-                final qty = orderQty[design.clothCode] ?? 0;
+                final stock = double.tryParse(design.qty) ?? 0.0;
 
-                return _designCard(design, stock, qty);
+                return _designCard(design, stock);
               },
             ),
           ),
@@ -175,15 +175,12 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
     super.dispose();
   }
 
-  Widget _designCard(Design design, int stock, int qty) {
-    /// create controller once
-    _controllers.putIfAbsent(
-      design.clothCode,
-      () => TextEditingController(text: qty.toString()),
-    );
+  Widget _designCard(Design design, double stock) {
+    final key = _getItemKey(design);
+    final controller = _controllers[key];
 
     return Container(
-      key: ValueKey(design.clothCode), // VERY IMPORTANT
+      key: ValueKey(key), // VERY IMPORTANT
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -229,12 +226,12 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
               border: Border.all(color: Colors.grey),
             ),
             child: TextFormField(
-              controller: _controllers[design.clothCode],
-              keyboardType: TextInputType.number,
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(border: InputBorder.none),
 
               onChanged: (val) {
-                int newQty = int.tryParse(val) ?? 0;
+                double newQty = double.tryParse(val) ?? 0.0;
 
                 /// clamp
                 if (newQty < 0) newQty = 0;
@@ -242,13 +239,13 @@ class _OrderQtyScreenState extends State<OrderQtyScreen> {
                   newQty = stock;
 
                   /// update UI immediately
-                  _controllers[design.clothCode]!.text = stock.toString();
-                  _controllers[design.clothCode]!.selection =
+                  controller?.text = stock.toString();
+                  controller?.selection =
                       TextSelection.collapsed(offset: stock.toString().length);
                 }
 
-                /// update SOURCE
-                updateQty(design, newQty);
+                /// Trigger rebuild to update 'Submit' button state
+                setState(() {});
               },
             ),
           ),

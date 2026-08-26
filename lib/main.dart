@@ -32,6 +32,7 @@ class MyApp extends StatelessWidget {
             child: GetMaterialApp(
               title: 'Aashi Collection',
               theme: AppTheme.lightTheme,
+              debugShowCheckedModeBanner: false,
               navigatorKey: AppNavigator.navigatorKey,
               initialRoute: AppRoutes.splash,
               routes: AppRoutes.routes,

@@ -11,7 +11,7 @@ class DioClient {
   DioClient._internal() {
     _dio = Dio(
       BaseOptions(
-        baseUrl: 'http://103.91.90.67/Aashi/api/', // change base URL here
+        baseUrl: 'http://103.91.90.67/AashiApp/api/', // change base URL here
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 15),
         contentType: 'application/json',
